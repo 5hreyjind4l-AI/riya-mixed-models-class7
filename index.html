@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Linear Mixed-Effects Models — Class 7</title>
+<style>
+  :root{--primary:#6C63FF;--secondary:#FF6584;--accent:#43E97B;--bg:#0f0f1a;--card:#1a1a2e;--text:#e0e0e0;--muted:#888;--border:#2a2a40}*{margin:0;padding:0;box-sizing:border-box}body{font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--text);line-height:1.7}.container{max-width:900px;margin:0 auto;padding:20px}header{text-align:center;padding:60px 20px 40px;background:linear-gradient(135deg,#1a1a2e,#16213e);border-bottom:3px solid var(--primary)}header h1{font-size:2.4em;color:#fff;margin-bottom:10px}header .subtitle{color:var(--primary);font-size:1.2em}header .meta{color:var(--muted);margin-top:10px;font-size:.9em}nav{background:var(--card);border-bottom:1px solid var(--border);padding:15px 0;position:sticky;top:0;z-index:100}nav .container{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}nav a{color:var(--primary);text-decoration:none;padding:5px 12px;border-radius:20px;font-size:.85em;border:1px solid var(--border);transition:all .3s}nav a:hover{background:var(--primary);color:#fff}section{margin:40px 0}h2{color:var(--primary);font-size:1.8em;margin-bottom:20px;padding-bottom:10px;border-bottom:2px solid var(--border)}h3{color:var(--secondary);font-size:1.3em;margin:25px 0 15px}h4{color:var(--accent);margin:15px 0 10px}p{margin-bottom:15px}ul,ol{margin:0 0 15px 20px}li{margin-bottom:6px}.card{background:var(--card);border-radius:12px;padding:25px;margin:20px 0;border-left:4px solid var(--primary)}.card.warning{border-left-color:var(--secondary)}.card.success{border-left-color:var(--accent)}.card.example{border-left-color:#FFD93D;background:#1a1a28}table{width:100%;border-collapse:collapse;margin:15px 0}th{background:var(--primary);color:#fff;padding:12px 15px;text-align:left}td{padding:10px 15px;border-bottom:1px solid var(--border)}tr:hover td{background:#1f1f35}code{background:#12121f;color:#43E97B;padding:2px 8px;border-radius:4px;font-family:'Fira Code',monospace;font-size:.9em}pre{background:#12121f;padding:20px;border-radius:8px;overflow-x:auto;margin:15px 0;border:1px solid var(--border)}pre code{padding:0}.formula{background:linear-gradient(135deg,#1a1a2e,#16213e);padding:20px;border-radius:10px;text-align:center;font-size:1.3em;margin:20px 0;border:2px solid var(--primary);font-family:'Fira Code',monospace;color:#FFD93D}.comparison{display:grid;grid-template-columns:1fr 1fr;gap:15px;margin:15px 0}.comparison>div{background:var(--card);padding:20px;border-radius:10px}@media(max-width:600px){.comparison{grid-template-columns:1fr}}.quiz{background:#1a1a2e;border:2px solid var(--primary);border-radius:12px;padding:25px;margin:25px 0}.quiz h3{color:#FFD93D;margin-top:0}.quiz-q{margin:15px 0}.quiz-q p{font-weight:bold;color:#fff}.options label{display:block;padding:8px 15px;margin:5px 0;background:var(--card);border-radius:8px;cursor:pointer;transition:all .3s;border:1px solid transparent}.options label:hover{border-color:var(--primary)}.options input[type="radio"]{margin-right:10px}.reveal-btn{background:var(--primary);color:#fff;border:none;padding:10px 25px;border-radius:8px;cursor:pointer;font-size:1em;margin-top:15px;transition:all .3s}.reveal-btn:hover{background:#5a52e0;transform:scale(1.02)}.answer{display:none;margin-top:15px;padding:15px;background:#0d2818;border-radius:8px;border:1px solid var(--accent)}.answer.show{display:block}.exercise{background:#1a1520;border:2px solid var(--secondary);border-radius:12px;padding:25px;margin:25px 0}.exercise h3{color:var(--secondary);margin-top:0}.key-point{background:linear-gradient(135deg,#2d1b69,#1a1a2e);padding:20px;border-radius:10px;margin:15px 0;border-left:4px solid #FFD93D}.key-point::before{content:"💡 ";font-size:1.2em}footer{text-align:center;padding:40px;color:var(--muted);border-top:1px solid var(--border);margin-top:60px}
+</style>
+</head>
+<body>
+<header>
+  <h1>🧠 Linear Mixed-Effects Models</h1>
+  <div class="subtitle">Class 7 — Longitudinal Data, Nested Data & Design-Driven Analysis</div>
+  <div class="meta">Bernd Figner • Radboud University • Made with 🐂 by Peelu</div>
+</header>
+<nav><div class="container">
+  <a href="#troubleshoot">Troubleshooting Recap</a>
+  <a href="#diagnostics">More Diagnostics</a>
+  <a href="#longitudinal">Longitudinal Models</a>
+  <a href="#nested">Nested Data</a>
+  <a href="#design-data">Design vs Data-Driven</a>
+  <a href="#syntax-ref">Syntax Reference</a>
+  <a href="#exercises">Exercises</a>
+  <a href="#quiz">Quiz</a>
+</div></nav>
+<div class="container">
+
+<section id="troubleshoot">
+<h2>🔧 Troubleshooting Recap</h2>
+<div class="card">
+<h4>3-Step Approach for Warnings:</h4>
+<ol>
+<li><strong>Basic checks:</strong> Data frame OK? Contrasts correct? Factors explicit? Centered predictors? Newest lme4?</li>
+<li><strong>Without simplifying model:</strong>
+  <ul>
+  <li><strong>Convergence:</strong> Different optimizers → more iterations → allFit() → compare with brms</li>
+  <li><strong>Singularity:</strong> Compare with brms (preferred!) → remove random correlations</li>
+  </ul>
+</li>
+<li><strong>Simplify model (last resort!):</strong> Remove random correlations (<code>||</code>) → random intercepts → random slopes (avoid!)</li>
+</ol>
+</div>
+<div class="key-point">
+<strong>Bernd's preferred approach:</strong> Compare with brms. If same conclusions about fixed effects significance → trust the results! Works for both convergence AND singularity.
+</div>
+</section>
+
+<section id="diagnostics">
+<h2>🔍 More Model Diagnostics</h2>
+<h3>influence.ME Package</h3>
+<pre><code>library(influence.ME)
+
+# Compute influence statistics
+inf_m1 <- influence(myModel, "GroupingFactor")
+
+# Cook's distance per group
+cooks.distance(inf_m1)
+
+# dfbetas per group
+dfbetas(inf_m1)
+
+# Visual: Cook's distance sorted
+plot(inf_m1, which = 'cook', sort = TRUE)
+
+# Visual: dfbetas
+plot(inf_m1, which = 'dfbetas')</code></pre>
+
+<div class="card">
+<h4>Also available: HLMdiag package</h4>
+<p>Offers Cook's distance, mdffits, covratio, leverage + residual diagnostics. More actively maintained than influence.ME.</p>
+</div>
+
+<h3>Visual Residual Diagnostics — Per Factor/Time/Participant</h3>
+<p>Add scaled residuals to your dataframe, then plot them like you plotted the raw data!</p>
+<pre><code># Add residuals to dataframe
+mydata$scaled_res <- resid(myModel, scaled = TRUE)
+
+# Residuals per factor level
+densityplot(~ scaled_res | f_Diet, data = mydata)
+
+# Residuals over time
+xyplot(scaled_res ~ Time, data = mydata, type = c('p', 'r', 'smooth'))
+
+# Residuals per participant over time
+xyplot(scaled_res ~ Time | f_Participant, data = mydata, type = c('p', 'r'))</code></pre>
+
+<div class="key-point">
+<strong>Key idea:</strong> If your model is good, the residual plots should look like random noise — no patterns, no curves, no funnels. Compare residual plots with the raw data plots!
+</div>
+
+<div class="card warning">
+<h4>⚠️ Watch for NAs!</h4>
+<p>If your dataframe has NAs in model variables, create a clean dataframe <strong>before</strong> running lmer. Otherwise <code>resid()</code> will have fewer values than your dataframe has rows!</p>
+</div>
+</section>
+
+<section id="longitudinal">
+<h2>📈 Longitudinal / Growth Curve Models</h2>
+<div class="card success">
+<h4>What makes it "longitudinal"?</h4>
+<p>Same as repeated measures, but <strong>TIME itself is the variable of interest</strong>. You're studying how something CHANGES over time.</p>
+</div>
+
+<h3>Key Features:</h3>
+<ul>
+<li>Time effects can be <strong>linear, quadratic, cubic</strong> etc. → use <code>poly()</code></li>
+<li>Time intervals <strong>don't need to be equal</strong> (0, 1, 6, 10, 13 months)</li>
+<li>Intervals can <strong>differ per participant</strong></li>
+<li><strong>Time-varying predictors</strong> possible (e.g., partner's mood at each assessment)</li>
+<li>Mixed models handle <strong>missing data</strong> gracefully (unlike rmANOVA)</li>
+</ul>
+
+<h3>Honeymoon Example:</h3>
+<div class="card example">
+<h4>🍯 Life Satisfaction Over Time</h4>
+<ul>
+<li>123 participants, measured at 0, 6, 12, and 18 months</li>
+<li>DV: Life satisfaction (0-10)</li>
+<li>Question: Does satisfaction change over time? (Honeymoon effect?)</li>
+<li>Data comes in <strong>wide format</strong> → need to convert to <strong>long format</strong> with <code>melt()</code></li>
+</ul>
+</div>
+
+<h3>Polynomial Time Effects:</h3>
+<pre><code># Create separate predictors
+hm2$Time_lin <- poly(hm2$Time, 3)[, 1]   # linear
+hm2$Time_quad <- poly(hm2$Time, 3)[, 2]  # quadratic
+hm2$Time_cub <- poly(hm2$Time, 3)[, 3]   # cubic
+
+# OR use poly() directly in model (better for effects plots!)
+m1 <- lmer(LifeSatisfaction ~ 1 + poly(num_TimeMonths, 2) + 
+  (1 + poly(num_TimeMonths, 2) | f_Person), data = hm2)</code></pre>
+
+<div class="card warning">
+<h4>⚠️ Maximal Model Too Complex?</h4>
+<p>With only <strong>4 time points</strong> per participant, you can't fit linear + quadratic + cubic as random slopes! That's 4 random effects (intercept + 3 slopes) for 4 data points → perfect fit, no residual estimable.</p>
+<p><strong>Solution:</strong> Use linear + quadratic only (drop cubic), or just linear.</p>
+<p><strong>Rule:</strong> Number of random effect parameters per participant must be LESS than number of observations per participant.</p>
+</div>
+
+<h3>Results:</h3>
+<pre><code>Anova(m1, type = 3, test = "F")
+#                              F   Df  Df.res    Pr(>F)
+# (Intercept)             1017.97   1  113.84  < 2.2e-16 ***
+# poly(num_TimeMonths, 2)   96.40   2  106.59  < 2.2e-16 ***
+
+# → Both linear AND quadratic time effects significant!
+# → Honeymoon effect confirmed: satisfaction initially high, then drops</code></pre>
+
+<h3>Autoregressive Structure:</h3>
+<div class="card">
+<p><strong>What:</strong> Data points closer in time are more correlated than distant ones (beyond what random effects capture).</p>
+<p><strong>In lme4:</strong> Not easily available 😕</p>
+<p><strong>In brms:</strong> Possible! (see brms documentation)</p>
+<p><strong>In nlme:</strong> Available (predecessor of lme4, but outdated)</p>
+<p>Often not needed, especially with few time points.</p>
+</div>
+</section>
+
+<section id="nested">
+<h2>🏫 Nested / Hierarchical Data</h2>
+<div class="card">
+<h4>Not repeated measures — but hierarchical structure!</h4>
+<ul>
+<li><strong>Students</strong> nested in <strong>classes</strong> (same teacher → similar)</li>
+<li><strong>Classes</strong> nested in <strong>schools</strong> (same philosophy → similar)</li>
+<li><strong>Schools</strong> nested in <strong>districts</strong> (same resources → similar)</li>
+</ul>
+</div>
+
+<h3>2-Level Example: school23 data</h3>
+<pre><code>library(influence.ME)
+# 519 students in 23 schools
+# DV: math score
+# Level 1 (student): SES
+# Level 2 (school): school.type (public/catholic/religious/private)
+
+m1 <- lmer(math ~ 1 + s_SES + school.type + 
+  (1 + s_SES | school.ID), data = school23)
+# Singularity warning! → Compare with brms</code></pre>
+
+<h3>3-Level Example: science data</h3>
+<pre><code># Students nested in classes nested in schools
+# DV: science liking
+# Level 1 (student): sex
+# Level 2 (class): within school
+# Level 3 (school): PrivPub (public vs private)
+
+# Check structure:
+sizetree(science[, c('PrivPub', 'school', 'Class')])</code></pre>
+
+<h3>Nesting Syntax:</h3>
+<div class="card example">
+<h4>Two equivalent ways:</h4>
+<pre><code># Method 1: Using / notation
+m1 <- lmer(like ~ PrivPub * sex + (1 | school/class), data = science)
+# school/class = (1|school) + (1|school:class)
+
+# Method 2: Create explicit variable (RECOMMENDED!)
+science$class_per_school <- as.factor(
+  paste(science$school, science$class, sep = "_"))
+
+m1 <- lmer(like ~ PrivPub * sex + 
+  (1 | school) + (1 | class_per_school), data = science)</code></pre>
+</div>
+
+<div class="card warning">
+<h4>⚠️ Why explicit coding is better:</h4>
+<p>If school 1 has "class 1" and school 2 also has "class 1" — they're DIFFERENT classes! But R might think they're the same. Creating <code>class_per_school</code> ("1_1", "2_1") makes this explicit.</p>
+</div>
+
+<h3>What are the random slopes?</h3>
+<table>
+<tr><th>Predictor</th><th>Level</th><th>Varies within school?</th><th>Varies within class?</th></tr>
+<tr><td><strong>sex</strong></td><td>Student (L1)</td><td>✅ Yes</td><td>✅ Yes</td></tr>
+<tr><td><strong>PrivPub</strong></td><td>School (L3)</td><td>❌ No</td><td>❌ No</td></tr>
+<tr><td><strong>sex:PrivPub</strong></td><td>Interaction</td><td>❌ No (PrivPub doesn't vary)</td><td>❌ No</td></tr>
+</table>
+<p>Only <strong>sex</strong> can be a random slope (over school AND class).</p>
+</section>
+
+<section id="design-data">
+<h2>⚖️ Design-Driven vs Data-Driven</h2>
+<div class="comparison">
+<div style="border:2px solid var(--primary);border-radius:10px;padding:20px">
+<h4 style="color:var(--primary)">Design-Driven (What we've been doing)</h4>
+<ul>
+<li>Fixed effects from <strong>hypotheses/theory</strong></li>
+<li>Random effects from <strong>maximal model</strong> (design)</li>
+<li>Then: <strong>confirmatory</strong> significance tests</li>
+<li>Pre-registered, transparent</li>
+</ul>
+<p style="color:var(--accent)">✅ Recommended for experimental research</p>
+</div>
+<div style="border:2px solid var(--secondary);border-radius:10px;padding:20px">
+<h4 style="color:var(--secondary)">Data-Driven</h4>
+<ul>
+<li>Start simple, <strong>add effects one by one</strong></li>
+<li>Test model fit improvement (LRT, AIC)</li>
+<li>Build "best fitting" model from data</li>
+<li>More common in some fields (education, epidemiology)</li>
+</ul>
+<p style="color:var(--secondary)">⚠️ Fine for model building, but...</p>
+</div>
+</div>
+
+<div class="card warning">
+<h4>🚨 DANGER: Don't mix model-building with significance testing!</h4>
+<p>Building a model from data (selecting predictors, removing non-significant effects) and THEN doing confirmatory significance tests on that final model → <strong>highly problematic!</strong></p>
+<ul>
+<li>p-values become uninterpretable</li>
+<li>Non-significant predictors removed → inflated Type 1 errors for remaining predictors</li>
+<li>Overfitting to your specific dataset</li>
+</ul>
+</div>
+
+<h3>Bates/Matuschek Compromise:</h3>
+<div class="card">
+<p><strong>Fixed effects:</strong> A priori (from theory) — same as design-driven</p>
+<p><strong>Random effects:</strong> Start maximal, then simplify based on PCA to find structure "supported by data"</p>
+<p>Promising approach but needs more comparative research!</p>
+</div>
+
+<div class="key-point">
+<strong>Golden rule:</strong> Whatever approach you use — <strong>FULL DISCLOSURE!</strong> Report every step, every decision, every model you tried. Transparency is non-negotiable.
+</div>
+</section>
+
+<section id="syntax-ref">
+<h2>📋 Random Effects Syntax Reference</h2>
+<table>
+<tr><th>R Syntax</th><th>What It Means</th></tr>
+<tr><td><code>(1|group)</code></td><td>Random intercept per group</td></tr>
+<tr><td><code>(pred|group)</code></td><td>Random slope for pred + correlated random intercept</td></tr>
+<tr><td><code>(1+pred|group)</code></td><td>Same as above (explicit)</td></tr>
+<tr><td><code>(0+pred|group)</code></td><td>Random slope for pred <strong>WITHOUT</strong> random intercept</td></tr>
+<tr><td><code>(0+pred|group) + (1|group)</code></td><td>Random slope + <strong>uncorrelated</strong> random intercept</td></tr>
+<tr><td><code>(1+pred||group)</code></td><td>Same as above (shorthand; only works for continuous pred in lme4; use afex for factors)</td></tr>
+<tr><td><code>(1|group) + (1|group2)</code></td><td>Crossed random effects: intercepts for 2 grouping factors</td></tr>
+<tr><td><code>(1|school/class)</code></td><td>Nested: = <code>(1|school) + (1|school:class)</code></td></tr>
+</table>
+<div class="key-point">
+<strong>The | vs || distinction:</strong> Single <code>|</code> includes correlations between random effects. Double <code>||</code> removes correlations. Removing correlations is the first step when simplifying a model!
+</div>
+</section>
+
+<section id="exercises">
+<h2>✏️ Practice Exercises</h2>
+
+<div class="exercise">
+<h3>Exercise 1: Longitudinal Model</h3>
+<p>A study measures depression in 80 patients at 5 time points (0, 3, 6, 9, 12 months). Half receive CBT, half medication. You want to test linear and quadratic time effects and their interaction with treatment.</p>
+<p>a) What's the maximal model? Can you include cubic time as random slope?<br>
+b) Write the lmer syntax<br>
+c) If you get a singularity warning, what do you try first?</p>
+<button class="reveal-btn" onclick="toggleAnswer('ex1')">Show Answers</button>
+<div id="ex1" class="answer">
+<p><strong>a)</strong> 5 time points → can fit linear + quadratic random slopes (3 random parameters + intercept = 4 < 5 observations). Cubic = 5 parameters for 5 points → too complex. <strong>No cubic random slope.</strong></p>
+<pre><code># b)
+lmer(depression ~ poly(time, 2) * treatment + 
+  (1 + poly(time, 2) | patient_id), data = df)</code></pre>
+<p><strong>c)</strong> First: compare with brms. If same conclusions → trust it. Otherwise: remove random correlations with <code>||</code>. Then try different optimizers.</p>
+</div>
+</div>
+
+<div class="exercise">
+<h3>Exercise 2: Nested Data</h3>
+<p>A study examines reading scores of 500 students across 30 classrooms in 10 schools. Predictors: teaching_method (school level), student_SES (student level).</p>
+<p>a) What are the grouping factors?<br>
+b) Can teaching_method be a random slope? Over which grouping factor(s)?<br>
+c) Can SES be a random slope?<br>
+d) Write the model, using explicit class_per_school coding.</p>
+<button class="reveal-btn" onclick="toggleAnswer('ex2')">Show Answers</button>
+<div id="ex2" class="answer">
+<p><strong>a)</strong> Two grouping factors: <strong>classroom</strong> (L2) and <strong>school</strong> (L3)</p>
+<p><strong>b)</strong> teaching_method is a school-level variable → does NOT vary within school, does NOT vary within classroom → <strong>cannot be random slope anywhere!</strong></p>
+<p><strong>c)</strong> SES is student-level → varies within classroom ✅ and within school ✅ → <strong>random slope over both!</strong></p>
+<pre><code># d)
+df$class_school <- paste(df$school, df$classroom, sep="_")
+
+lmer(reading ~ teaching_method * s_SES + 
+  (1 + s_SES | school) + (1 + s_SES | class_school), data = df)</code></pre>
+</div>
+</div>
+
+<div class="exercise">
+<h3>Exercise 3: Influence Diagnostics</h3>
+<p>You run influence.ME and get Cook's distance values: most schools are between 0.01-0.05, but school_14 has Cook's D = 0.35 and school_7 has Cook's D = 0.22. With 23 schools total, the cut-off criterion is 4/N.</p>
+<p>a) Calculate the cut-off<br>
+b) Which schools are potentially problematic?<br>
+c) What should you do about it?</p>
+<button class="reveal-btn" onclick="toggleAnswer('ex3')">Show Answers</button>
+<div id="ex3" class="answer">
+<p><strong>a)</strong> Cut-off = 4/23 = <strong>0.174</strong></p>
+<p><strong>b)</strong> school_14 (0.35 > 0.174) ⚠️ and school_7 (0.22 > 0.174) ⚠️ are above the cut-off</p>
+<p><strong>c)</strong> Run a <strong>robustness check</strong>: re-run the model WITHOUT these schools. If conclusions about fixed effects remain the same → report full model in main text, mention robustness check. If conclusions change → report both, discuss which is more trustworthy. Don't just silently remove data!</p>
+</div>
+</div>
+
+<div class="exercise">
+<h3>Exercise 4: Design vs Data-Driven</h3>
+<p>A colleague says: "I ran my mixed model, found the interaction wasn't significant, so I removed it and re-ran. Then the main effect became significant at p=.04." Is this approach valid?</p>
+<button class="reveal-btn" onclick="toggleAnswer('ex4')">Show Answers</button>
+<div id="ex4" class="answer">
+<p><strong>NO!</strong> This is mixing data-driven model building with confirmatory testing — <strong>highly problematic!</strong></p>
+<p>By removing a non-significant predictor and then testing other predictors, the p-values become uninterpretable. The p=.04 could easily be a false positive inflated by the model selection procedure.</p>
+<p><strong>Correct approaches:</strong></p>
+<ul>
+<li><strong>Design-driven:</strong> Pre-register your model. Run it. Report ALL results (including non-significant interaction). The main effect p-value from the FULL model is your result.</li>
+<li><strong>Data-driven:</strong> Fine to build the model, but then DON'T do confirmatory significance tests on the final model.</li>
+</ul>
+</div>
+</div>
+</section>
+
+<section id="quiz">
+<h2>🧪 Multiple Choice Quiz</h2>
+
+<div class="quiz"><h3>Question 1</h3><div class="quiz-q">
+<p>What distinguishes longitudinal models from regular repeated-measures models?</p>
+<div class="options">
+<label><input type="radio" name="q1" value="a"> a) They use different R packages</label>
+<label><input type="radio" name="q1" value="b"> b) Time itself is a variable of interest, not just a nuisance</label>
+<label><input type="radio" name="q1" value="c"> c) They can only be run with brms</label>
+<label><input type="radio" name="q1" value="d"> d) They require at least 100 time points</label>
+</div></div>
+<button class="reveal-btn" onclick="toggleAnswer('q1a')">Show Answer</button>
+<div id="q1a" class="answer">✅ <strong>b)</strong> In longitudinal/growth curve models, you're specifically interested in HOW things change over time. The time trajectory (linear, quadratic, etc.) is what you're studying.</div></div>
+
+<div class="quiz"><h3>Question 2</h3><div class="quiz-q">
+<p>With 4 time points per participant, you want linear + quadratic + cubic time effects. Can you include all three as random slopes?</p>
+<div class="options">
+<label><input type="radio" name="q2" value="a"> a) Yes, always</label>
+<label><input type="radio" name="q2" value="b"> b) No — with 4 data points and 4 random effect parameters (intercept + 3 slopes), the model is over-determined</label>
+<label><input type="radio" name="q2" value="c"> c) Only with brms</label>
+<label><input type="radio" name="q2" value="d"> d) Only if you use poly()</label>
+</div></div>
+<button class="reveal-btn" onclick="toggleAnswer('q2a')">Show Answer</button>
+<div id="q2a" class="answer">✅ <strong>b)</strong> 4 random parameters (intercept + linear + quadratic + cubic slopes) for 4 data points = perfect fit, no residual estimable. You need to drop at least the cubic random slope.</div></div>
+
+<div class="quiz"><h3>Question 3</h3><div class="quiz-q">
+<p>What does (1 | school/class) mean in lmer syntax?</p>
+<div class="options">
+<label><input type="radio" name="q3" value="a"> a) Random intercept for school OR class</label>
+<label><input type="radio" name="q3" value="b"> b) Random intercept for school, with class nested within school</label>
+<label><input type="radio" name="q3" value="c"> c) Random slope for school divided by class</label>
+<label><input type="radio" name="q3" value="d"> d) Crossed random effects for school and class</label>
+</div></div>
+<button class="reveal-btn" onclick="toggleAnswer('q3a')">Show Answer</button>
+<div id="q3a" class="answer">✅ <strong>b)</strong> The <code>/</code> notation means "nested." <code>(1|school/class)</code> expands to <code>(1|school) + (1|school:class)</code>. This tells R that classes are nested within schools. Better practice: create explicit <code>class_per_school</code> variable.</div></div>
+
+<div class="quiz"><h3>Question 4</h3><div class="quiz-q">
+<p>Why is removing non-significant predictors and then testing the remaining ones problematic?</p>
+<div class="options">
+<label><input type="radio" name="q4" value="a"> a) It makes the model run slower</label>
+<label><input type="radio" name="q4" value="b"> b) It mixes data-driven model building with confirmatory testing, making p-values uninterpretable</label>
+<label><input type="radio" name="q4" value="c"> c) R doesn't allow it</label>
+<label><input type="radio" name="q4" value="d"> d) It only works with ANOVA, not mixed models</label>
+</div></div>
+<button class="reveal-btn" onclick="toggleAnswer('q4a')">Show Answer</button>
+<div id="q4a" class="answer">✅ <strong>b)</strong> Model selection decisions (removing predictors) affect subsequent p-values. The p-values from a model that was "optimized" to fit the data are inflated and not interpretable as confirmatory tests. Either pre-register and report everything, or do model building without significance tests.</div></div>
+
+<div class="quiz"><h3>Question 5</h3><div class="quiz-q">
+<p>What does the influence.ME package primarily help you assess?</p>
+<div class="options">
+<label><input type="radio" name="q5" value="a"> a) Whether your fixed effects are significant</label>
+<label><input type="radio" name="q5" value="b"> b) Whether specific groups (e.g., participants, schools) have disproportionate influence on model results</label>
+<label><input type="radio" name="q5" value="c"> c) Whether you should use lme4 or brms</label>
+<label><input type="radio" name="q5" value="d"> d) Whether your random slopes are correctly specified</label>
+</div></div>
+<button class="reveal-btn" onclick="toggleAnswer('q5a')">Show Answer</button>
+<div id="q5a" class="answer">✅ <strong>b)</strong> influence.ME computes Cook's distance and dfbetas per group level (e.g., per participant or school), telling you which groups have unusually large influence on the model estimates. High-influence groups should be investigated via robustness checks.</div></div>
+
+<div class="quiz"><h3>Question 6</h3><div class="quiz-q">
+<p>What does (1 + pred || group) do compared to (1 + pred | group)?</p>
+<div class="options">
+<label><input type="radio" name="q6" value="a"> a) Adds an extra random effect</label>
+<label><input type="radio" name="q6" value="b"> b) Removes the random correlation between intercept and slope</label>
+<label><input type="radio" name="q6" value="c"> c) Makes the model Bayesian</label>
+<label><input type="radio" name="q6" value="d"> d) Forces the correlation to be 1.0</label>
+</div></div>
+<button class="reveal-btn" onclick="toggleAnswer('q6a')">Show Answer</button>
+<div id="q6a" class="answer">✅ <strong>b)</strong> Double pipe <code>||</code> removes the correlation between random effects. <code>(1+pred|group)</code> estimates intercept variance, slope variance, AND their correlation. <code>(1+pred||group)</code> estimates only the variances, assuming zero correlation. This is the first simplification step when dealing with convergence/singularity.</div></div>
+
+<div class="quiz"><h3>Question 7</h3><div class="quiz-q">
+<p>In the school23 example, school.type is a school-level variable. Can it be a random slope varying over school.ID?</p>
+<div class="options">
+<label><input type="radio" name="q7" value="a"> a) Yes, always</label>
+<label><input type="radio" name="q7" value="b"> b) No — it's the same for all students within a school, so there's no within-school variation</label>
+<label><input type="radio" name="q7" value="c"> c) Only with crossed random effects</label>
+<label><input type="radio" name="q7" value="d"> d) Only in 3-level models</label>
+</div></div>
+<button class="reveal-btn" onclick="toggleAnswer('q7a')">Show Answer</button>
+<div id="q7a" class="answer">✅ <strong>b)</strong> school.type is a Level 2 variable (school-level). It doesn't vary within schools — each school IS one type. You can't have a random slope for a variable that doesn't change within the grouping factor. Model it as a fixed effect only.</div></div>
+
+<div class="quiz"><h3>Question 8</h3><div class="quiz-q">
+<p>Which of these is the safest approach when both design-driven and data-driven considerations are relevant?</p>
+<div class="options">
+<label><input type="radio" name="q8" value="a"> a) Do stepwise selection then report p-values</label>
+<label><input type="radio" name="q8" value="b"> b) Design-driven fixed effects, with principled data-driven simplification of random effects if needed, plus full disclosure</label>
+<label><input type="radio" name="q8" value="c"> c) Always use the simplest possible model</label>
+<label><input type="radio" name="q8" value="d"> d) Use ANOVA instead</label>
+</div></div>
+<button class="reveal-btn" onclick="toggleAnswer('q8a')">Show Answer</button>
+<div id="q8a" class="answer">✅ <strong>b)</strong> This is the Bates/Matuschek compromise: fixed effects from theory (design-driven), random effects start maximal but can be simplified based on data (e.g., PCA). Always report all steps transparently. This balances theoretical grounding with practical feasibility.</div></div>
+</section>
+
+<section>
+<h2>📋 Key Takeaways — Class 7</h2>
+<div class="card success">
+<ol>
+<li><strong>influence.ME:</strong> Cook's distance + dfbetas per group — identify problematic participants/schools</li>
+<li><strong>Visual residual diagnostics:</strong> Plot scaled residuals like raw data — per factor, time, participant</li>
+<li><strong>Longitudinal = repeated measures + time as IV of interest</strong> — use poly() for non-linear time</li>
+<li><strong>Can't fit too many random slopes for too few time points</strong> — parameters < observations!</li>
+<li><strong>Nested data:</strong> Students in classes in schools — use explicit coding (class_per_school), not just /</li>
+<li><strong>Level matters for random slopes:</strong> School-level variable can't be random slope over school!</li>
+<li><strong>Design-driven:</strong> Pre-register, maximal model, confirmatory tests ✅</li>
+<li><strong>Data-driven model building + significance testing = DANGEROUS</strong> — inflated Type 1 errors!</li>
+<li><strong>|| removes random correlations</strong> — first simplification step</li>
+<li><strong>Full disclosure always!</strong> Report every modeling decision transparently</li>
+</ol>
+</div>
+</section>
+
+</div>
+<footer>
+<p>Made with 🐂 by Peelu for Riya ji | Radboud University | Linear Mixed-Effects Models Class 7</p>
+<p>
+<a href="https://5hreyjind4l-ai.github.io/riya-mixed-models/" style="color:var(--primary)">Class 1</a> · 
+<a href="https://5hreyjind4l-ai.github.io/riya-mixed-models-class2/" style="color:var(--primary)">Class 2</a> · 
+<a href="https://5hreyjind4l-ai.github.io/riya-mixed-models-class3/" style="color:var(--primary)">Class 3</a> · 
+<a href="https://5hreyjind4l-ai.github.io/riya-mixed-models-class4/" style="color:var(--primary)">Class 4</a> · 
+<a href="https://5hreyjind4l-ai.github.io/riya-mixed-models-class5/" style="color:var(--primary)">Class 5</a> · 
+<a href="https://5hreyjind4l-ai.github.io/riya-mixed-models-class6/" style="color:var(--primary)">Class 6</a>
+</p>
+</footer>
+<script>function toggleAnswer(id){document.getElementById(id).classList.toggle('show')}</script>
+</body>
+</html>
